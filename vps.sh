@@ -2079,9 +2079,23 @@ script_update_menu() {
 # ==============================================================================
 
 self_install_shortcut() {
-    # 首次以 root 运行且尚未安装到 /usr/local/bin/vt 时，自动部署快捷命令（非 pipe 时复制自身）
-    if [ "${EUID:-$(id -u)}" -eq 0 ] && [ ! -f "$INSTALL_BIN" ] && [ -f "${BASH_SOURCE[0]}" ]; then
-        cp -f "${BASH_SOURCE[0]}" "$INSTALL_BIN" 2>/dev/null && chmod +x "$INSTALL_BIN" 2>/dev/null || true
+    [ "${VPS_NO_SELF_INSTALL:-0}" = "1" ] && return 0
+    # 首次以 root 运行且尚未安装到 /usr/local/bin/vt 时，自动部署快捷命令
+    if [ "${EUID:-$(id -u)}" -eq 0 ] && [ ! -f "$INSTALL_BIN" ]; then
+        if [ -f "${BASH_SOURCE[0]}" ] && [ ! -p "${BASH_SOURCE[0]}" ]; then
+            cp -f "${BASH_SOURCE[0]}" "$INSTALL_BIN" 2>/dev/null && chmod +x "$INSTALL_BIN" 2>/dev/null || true
+        else
+            local tmp_dl
+            tmp_dl=$(mktemp 2>/dev/null) || return 0
+            if curl -sL --fail --max-time 15 "${RAW_BASE}/vps.sh" -o "$tmp_dl" 2>/dev/null && \
+               [ -s "$tmp_dl" ] && \
+               head -n1 "$tmp_dl" | grep -q '^#!/bin/bash' && \
+               bash -n "$tmp_dl" 2>/dev/null; then
+                chmod +x "$tmp_dl" && mv -f "$tmp_dl" "$INSTALL_BIN"
+            else
+                rm -f "$tmp_dl"
+            fi
+        fi
     fi
 }
 

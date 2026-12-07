@@ -11,19 +11,19 @@
 
 ## 快速开始
 
-### 一键安装并运行（推荐）
+### 一键远程运行（推荐）
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools/main/vps.sh -o /usr/local/bin/vt && chmod +x /usr/local/bin/vt && vt
+bash <(curl -sL https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools/main/vps.sh)
 ```
 
-或直接临时运行：
+首次以 `root` 运行会自动将快捷命令安装到 `/usr/local/bin/vt`，之后随时在终端输入 `vt` 即可启动菜单。
+
+### 手动下载安装
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools/main/vps.sh)
+curl -sL https://raw.githubusercontent.com/0xAAcodeislaw/vps-tools/main/vps.sh -o /usr/local/bin/vt && chmod +x /usr/local/bin/vt && vt
 ```
-
-安装后随时在终端输入 `vt` 即可打开菜单。
 
 ## 功能列表
 
