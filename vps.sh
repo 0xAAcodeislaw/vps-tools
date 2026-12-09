@@ -109,8 +109,16 @@ pkg_install() {
     case "$pm" in
         apt)
             fix_dpkg_if_needed
+            local apt_pkgs=() p
+            for p in "${missing[@]}"; do
+                if [ "$p" = "mtr" ] && apt-cache show mtr-tiny >/dev/null 2>&1; then
+                    apt_pkgs+=("mtr-tiny")
+                else
+                    apt_pkgs+=("$p")
+                fi
+            done
             DEBIAN_FRONTEND=noninteractive apt-get update -y && \
-            DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
+            DEBIAN_FRONTEND=noninteractive apt-get install -y "${apt_pkgs[@]}"
             ;;
         dnf)
             dnf install -y epel-release >/dev/null 2>&1 || true
@@ -531,8 +539,17 @@ net.ipv4.tcp_congestion_control = ${cc}
 EOF
     sed -i '/net.ipv4.tcp_congestion_control/d' /etc/sysctl.conf 2>/dev/null || true
     sed -i '/net.core.default_qdisc/d' /etc/sysctl.conf 2>/dev/null || true
-    sysctl -p "$conf" >/dev/null 2>&1 || sysctl --system >/dev/null 2>&1
-    echo -e "${C_GREEN}已应用拥塞控制: $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null) / $(sysctl -n net.core.default_qdisc 2>/dev/null)${C_RESET}"
+    sysctl -p "$conf" >/dev/null 2>&1 || sysctl --system >/dev/null 2>&1 || true
+    local cur_cc cur_qd
+    cur_cc=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo "N/A")
+    cur_qd=$(sysctl -n net.core.default_qdisc 2>/dev/null || echo "N/A")
+    if [ "$cur_cc" = "$cc" ]; then
+        echo -e "${C_GREEN}已应用拥塞控制: ${cur_cc} / ${cur_qd}${C_RESET}"
+        return 0
+    else
+        echo -e "${C_YELLOW}提示: 未能切换为 ${cc} (当前仍为 ${cur_cc})，LXC 容器或受限虚拟化环境需在宿主机开启${C_RESET}"
+        return 1
+    fi
 }
 
 xanmod_bbrv3_menu() {
@@ -1582,10 +1599,16 @@ tool_swap_menu() {
             dd if=/dev/zero of=/swapfile bs=1M count="$mb" status=progress
         fi
         chmod 600 /swapfile
-        mkswap /swapfile && swapon /swapfile
-        sed -i '/\/swapfile/d' /etc/fstab
-        echo "/swapfile swap swap defaults 0 0" >> /etc/fstab
-        echo -e "${C_GREEN}虚拟内存已设置为 ${mb}M${C_RESET}"
+        if mkswap /swapfile && swapon /swapfile; then
+            sed -i '/\/swapfile/d' /etc/fstab
+            echo "/swapfile swap swap defaults 0 0" >> /etc/fstab
+            echo -e "${C_GREEN}虚拟内存已设置为 ${mb}M${C_RESET}"
+        else
+            rm -f /swapfile
+            sed -i '/\/swapfile/d' /etc/fstab
+            echo -e "${C_RED}启用 Swap 失败（LXC 容器或受限虚拟化环境可能不支持 swapon）${C_RESET}"
+            return 1
+        fi
     }
 
     while true; do
